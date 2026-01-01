@@ -1,0 +1,279 @@
+# MCP-Grocy MVP Configuration
+# Copy this to mcp-grocy.yaml and customize with your settings
+
+server:
+  enable_http_server: false
+  http_server_port: 8080
+
+grocy:
+  base_url: "http://10.130.30.113:9283"
+  # Set GROCY_API_KEY environment variable instead of hardcoding
+  enable_ssl_verify: false
+  response_size_limit: 10000
+
+  # === Smart Defaults for Workflow Tools ===
+  defaults:
+    # Default quantity unit (Piece is most generic)
+    default_unit_id: 2  # Piece
+
+    # Fuzzy matching threshold (0.6 = moderate)
+    # 0.8 = very strict, 0.6 = moderate (recommended), 0.4 = loose
+    fuzzy_match_threshold: 0.6
+
+    # === Stock Addition Routing (Option B: Smart Routing) ===
+    # When user says "add X", route to appropriate location based on keywords
+    stock_add_routing:
+      # Medications → Backstock for bulk storage
+      medication:
+        location_id: 12  # Medication Backstock
+        unit_id: 4       # Tablet (overridden by smart detection)
+        product_group_id: 1  # OTC group (if not specified)
+        keywords:
+          - medication
+          - pill
+          - tablet
+          - capsule
+          - vitamin
+          - supplement
+          - prescription
+          - med
+          - rx
+          - otc
+
+      # Prescription medications → Same backstock but different group
+      prescription:
+        location_id: 12  # Medication Backstock
+        unit_id: 4       # Tablet
+        product_group_id: 3  # Prescription Medications group
+        keywords:
+          - prescription
+          - rx
+          - prescribed
+
+      # Frozen items → CONSUMPTION location (Kitchen Freezer for quick access)
+      # NOT long-term storage - that's manual transfer to Boiler/Studio
+      frozen_consumption:
+        location_id: 3   # Kitchen Freezer (ACTIVE CONSUMPTION)
+        keywords:
+          - frozen
+          - ice cream
+          - freezer meal
+          - frozen dinner
+
+      # Fresh refrigerated items → Fridge for immediate consumption
+      refrigerated:
+        location_id: 2   # Kitchen Fridge
+        keywords:
+          - milk
+          - cheese
+          - yogurt
+          - butter
+          - eggs
+          - cream
+          - fresh
+          - refrigerate
+          - dairy
+
+      # Prepared meals → Kitchen Freezer (consumption location)
+      prepared_meals:
+        location_id: 3   # Kitchen Freezer (ACTIVE CONSUMPTION)
+        unit_id: 21      # Meal
+        product_group_id: 4  # Prepared Meals
+        keywords:
+          - meal
+          - dinner
+          - lunch
+          - breakfast
+          - prepared
+
+      # Prepared components → Kitchen Freezer (consumption)
+      prepared_components:
+        location_id: 3   # Kitchen Freezer
+        unit_id: 7       # Cup
+        product_group_id: 5  # Prepared Components
+        keywords:
+          - stock
+          - sauce
+          - base
+          - broth
+
+      # Raw proteins → Kitchen Freezer (consumption - cook this week)
+      raw_proteins:
+        location_id: 3   # Kitchen Freezer (ACTIVE CONSUMPTION)
+        unit_id: 16      # Pound
+        product_group_id: 6  # Raw Proteins
+        keywords:
+          - chicken
+          - beef
+          - pork
+          - fish
+          - meat
+          - protein
+
+      # Fresh produce → Kitchen Fridge
+      produce:
+        location_id: 2   # Kitchen Fridge
+        product_group_id: 7  # Produce
+        keywords:
+          - vegetable
+          - fruit
+          - produce
+          - lettuce
+          - tomato
+          - apple
+          - banana
+
+      # Default catch-all → Dry Storage Room
+      default:
+        location_id: 6   # Dry Storage Room (pantry staples)
+        unit_id: 2       # Piece
+        product_group_id: 2  # Food
+
+    # === Consumption Location Preference (order matters - first match wins) ===
+    # When consuming/transferring, prefer these locations in order
+    consumption_locations:
+      medication:
+        - 15  # Bathroom Counter (daily meds)
+        - 9   # Steve's Vitamin Bag
+        - 10  # Katie's Med Bag
+        - 8   # Medication Storage (main storage)
+        - 12  # Medication Backstock (last resort)
+
+      food:
+        - 2   # Kitchen Fridge (fresh items)
+        - 7   # Pantry (dry goods)
+        - 3   # Kitchen Freezer (ACTIVE CONSUMPTION - frozen but quick access)
+        - 6   # Dry Storage Room (pantry overflow)
+
+      frozen:
+        - 3   # Kitchen Freezer (ACTIVE CONSUMPTION - primary frozen)
+        - 14  # Studio Combo Freezer (secondary)
+        - 4   # Studio Freezer (bulk)
+        - 5   # Boiler Room Freezer (bulk long-term)
+
+      default:
+        - 2   # Kitchen Fridge
+        - 7   # Pantry
+        - 6   # Dry Storage Room
+
+    # === Long-Term Storage Locations (Manual Transfer) ===
+    # These are for bulk purchases that need to be moved to backstock
+    # User must explicitly transfer here, not auto-routed
+    long_term_storage:
+      frozen_bulk:
+        - 5   # Boiler Room Freezer (large bulk storage)
+        - 4   # Studio Freezer (overflow bulk)
+      dry_bulk:
+        - 6   # Dry Storage Room
+      medication_bulk:
+        - 12  # Medication Backstock
+
+# === Tool Configuration ===
+tools:
+  # === CRITICAL: Enable API escape hatch for MVP ===
+  # This allows agent to create/edit products, locations, groups during testing
+  system_dev_call_api:
+    enabled: true
+    # No ack_token during MVP - trust the AI agent
+    # After MVP, consider: ack_token: "CONFIRM_API_CALL"
+
+  system_dev_test_request:
+    enabled: true  # Useful for debugging
+
+  # === NEW: Workflow Tools (MVP Implementation) ===
+  inventory_products_smart_find:
+    enabled: true
+    # Fuzzy search with duplicate prevention
+    # Prevents "milk" vs "Milk" vs "Whole Milk" duplicates
+
+  inventory_stock_smart_add:
+    enabled: true
+    # Intelligent stock addition with product type detection
+    # Routes to appropriate consumption/backstock location
+
+  inventory_stock_smart_transfer:
+    enabled: true
+    # Move stock between locations with auto-detection
+    # "Move 2 meals to Boiler freezer" → auto-finds source location
+
+  inventory_stock_smart_consume:
+    enabled: true
+    # Consume with smart location preference
+    # Prefers consumption locations over backstock
+
+  # === Existing Tools (Keep Enabled) ===
+  inventory_products_get:
+    enabled: true
+
+  inventory_stock_get_all:
+    enabled: true
+
+  inventory_stock_get_by_product:
+    enabled: true
+
+  # inventory_stock_entry_add - REMOVED: Not a valid tool (use inventory_stock_smart_add instead)
+
+  inventory_stock_entry_consume:
+    enabled: true
+
+  inventory_stock_entry_transfer:
+    enabled: true
+
+  system_locations_get:
+    enabled: true
+
+  system_units_get:
+    enabled: true
+
+  inventory_products_get_groups:
+    enabled: true
+
+  # Shopping list tools
+  shopping_list_get:
+    enabled: true
+
+  shopping_list_add_item:
+    enabled: true
+
+  shopping_list_remove_item:
+    enabled: true
+
+  # Recipe tools (if using meal planning)
+  recipes_management_get:
+    enabled: true
+
+  recipes_fulfillment_get:
+    enabled: true
+
+  recipes_mealplan_get:
+    enabled: true
+
+  recipes_mealplan_add_recipe:
+    enabled: true
+
+# === Notes for Your Wife's Usage ===
+# Natural language examples that will work:
+#
+# "Add 2 bottles of vitamin D"
+#   → Smart routing: Medication Backstock (12)
+#   → Auto-detect unit: likely Tablet (4) or Piece (2)
+#   → Auto-assign group: OTC (1)
+#
+# "Bought 3 frozen dinners"
+#   → Smart routing: Kitchen Freezer (3) - CONSUMPTION location
+#   → Auto-detect unit: Meal (21)
+#   → Auto-assign group: Prepared Meals (4)
+#
+# "Add milk to inventory"
+#   → Smart routing: Kitchen Fridge (2)
+#   → Auto-detect unit: Gallon (8) or Quart (17)
+#   → Auto-assign group: Food (2)
+#
+# "Move 2 meals to Boiler freezer for long-term storage"
+#   → Manual transfer: Kitchen Freezer → Boiler Room Freezer
+#   → Explicit long-term storage (not auto-routed)
+#
+# "Used 1 vitamin D"
+#   → Smart consumption: Bathroom Counter (15) preferred
+#   → Falls back to Steve's Bag (9) if not in bathroom
+#   → Last resort: Medication Backstock (12)

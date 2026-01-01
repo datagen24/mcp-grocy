@@ -1,0 +1,11 @@
+services:
+  mcp-grocy-test:
+    image: mcp-grocy:mvp-test  # Use locally built test image
+    env_file:
+      - .env
+    volumes:
+      - ./mcp-grocy.yaml.mvp-example:/app/mcp-grocy.yaml:ro  # Mount MVP config for testing
+    restart: unless-stopped
+    ports:
+      - "8081:8080"  # Use different port to avoid conflict with dev version
+    command: ["tini", "--", "node", "build/main.js"]
