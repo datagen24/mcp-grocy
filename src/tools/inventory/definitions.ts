@@ -3,6 +3,170 @@ import { ToolDefinition } from '../types.js';
 export const inventoryToolDefinitions: ToolDefinition[] = [
   // Product Management Tools
   {
+    name: 'inventory_products_smart_find',
+    description: '[INVENTORY/PRODUCTS] Fuzzy search for products with duplicate prevention. Returns best matches or creates new product if not found and auto_create=true. This is the recommended way to find products before adding stock to prevent duplicates.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'Product name to search for (fuzzy matching enabled - handles typos and variations)'
+        },
+        auto_create: {
+          type: 'boolean',
+          description: 'If true and no match found, create new product with the query name. Default: false',
+          default: false
+        },
+        create_params: {
+          type: 'object',
+          description: 'Optional parameters for product creation if auto_create=true',
+          properties: {
+            description: { type: 'string' },
+            location_id: { type: 'number' },
+            qu_id_stock: { type: 'number' },
+            min_stock_amount: { type: 'number' },
+            product_group_id: { type: 'number' },
+            default_best_before_days: { type: 'number' }
+          }
+        },
+        match_threshold: {
+          type: 'number',
+          description: 'Fuzzy match threshold (0.0=exact, 1.0=very loose). Default: 0.6 (moderate)',
+          default: 0.6
+        }
+      },
+      required: ['query']
+    }
+  },
+  {
+    name: 'inventory_stock_smart_add',
+    description: '[INVENTORY/STOCK] Smart stock addition with automatic product lookup/creation and intelligent defaults. This is the recommended way to add stock for the "I bought X" workflow. Integrates with smart_find for duplicate prevention and uses product defaults for best-before dates.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        product_name: {
+          type: 'string',
+          description: 'Name of the product to add stock for. Will use fuzzy matching to find existing product or create new one.'
+        },
+        amount: {
+          type: 'number',
+          description: 'Quantity to add. Default: 1',
+          default: 1
+        },
+        best_before_date: {
+          type: 'string',
+          description: 'Best before date. Supports ISO format (YYYY-MM-DD) or relative format (+N days|weeks|months|years). If not provided, uses product\'s default_best_before_days. Examples: "2025-12-31", "+7 days", "+2 weeks"'
+        },
+        price: {
+          type: 'number',
+          description: 'Price per unit (optional). Used for price tracking and reporting.'
+        },
+        location_id: {
+          type: 'number',
+          description: 'Target location ID. If not provided, uses product\'s default location or smart routing default.'
+        },
+        note: {
+          type: 'string',
+          description: 'Optional note about this stock addition (e.g., "bought at Costco", "bulk purchase")'
+        },
+        auto_create: {
+          type: 'boolean',
+          description: 'If true and product not found, create it automatically with smart defaults. Default: true',
+          default: true
+        },
+        match_threshold: {
+          type: 'number',
+          description: 'Fuzzy match threshold for product search (0.0=exact, 1.0=very loose). Default: 0.6 (moderate)',
+          default: 0.6
+        }
+      },
+      required: ['product_name']
+    }
+  },
+  {
+    name: 'inventory_stock_smart_transfer',
+    description: '[INVENTORY/STOCK] Smart stock transfer with automatic source location detection and location name resolution. This is the recommended way to transfer stock for workflows like "Move X to Boiler freezer". Auto-detects source location if not specified (finds location with most stock).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        product_name: {
+          type: 'string',
+          description: 'Name of the product to transfer. Will use fuzzy matching to find existing product.'
+        },
+        to_location: {
+          type: 'string',
+          description: 'Destination location name or ID. Supports fuzzy matching (e.g., "Boiler freezer", "boiler", or location ID "5").'
+        },
+        amount: {
+          type: 'number',
+          description: 'Quantity to transfer. Default: 1',
+          default: 1
+        },
+        from_location: {
+          type: 'string',
+          description: 'Source location name or ID (optional). If not provided, auto-detects location with most stock. Supports fuzzy matching.'
+        },
+        note: {
+          type: 'string',
+          description: 'Optional note about this transfer (e.g., "moving to bulk storage", "meal prep")'
+        },
+        auto_create: {
+          type: 'boolean',
+          description: 'If true and product not found, create it automatically. Default: false (safer for transfers)',
+          default: false
+        },
+        match_threshold: {
+          type: 'number',
+          description: 'Fuzzy match threshold for product search (0.0=exact, 1.0=very loose). Default: 0.6 (moderate)',
+          default: 0.6
+        }
+      },
+      required: ['product_name', 'to_location']
+    }
+  },
+  {
+    name: 'inventory_stock_smart_consume',
+    description: '[INVENTORY/STOCK] Smart stock consumption with automatic location detection based on consumption preferences. This is the recommended way to consume stock for workflows like "Used 1 vitamin D". Automatically finds stock in preferred consumption locations (e.g., bathroom counter before backstock for meds).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        product_name: {
+          type: 'string',
+          description: 'Name of the product to consume. Will use fuzzy matching to find existing product.'
+        },
+        amount: {
+          type: 'number',
+          description: 'Quantity to consume. Default: 1',
+          default: 1
+        },
+        spoiled: {
+          type: 'boolean',
+          description: 'If true, marks as spoiled/inventory correction instead of normal consumption. Default: false',
+          default: false
+        },
+        location: {
+          type: 'string',
+          description: 'Source location name or ID (optional). If not provided, auto-detects based on consumption preferences (e.g., bathroom counter for meds, fridge for food). Supports fuzzy matching.'
+        },
+        note: {
+          type: 'string',
+          description: 'Optional note about this consumption (e.g., "daily dose", "expired")'
+        },
+        auto_create: {
+          type: 'boolean',
+          description: 'If true and product not found, create it automatically. Default: false (safer for consumption)',
+          default: false
+        },
+        match_threshold: {
+          type: 'number',
+          description: 'Fuzzy match threshold for product search (0.0=exact, 1.0=very loose). Default: 0.6 (moderate)',
+          default: 0.6
+        }
+      },
+      required: ['product_name']
+    }
+  },
+  {
     name: 'inventory_products_get',
     description: '[INVENTORY/PRODUCTS] Get specific fields for all products from your Grocy instance. You must specify which fields to retrieve.',
     inputSchema: {
