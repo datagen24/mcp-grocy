@@ -35,7 +35,7 @@
     "prepare-dev-release:dryrun": "node scripts/prepare-dev-release.js --dry-run"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.11.4",
+    "@modelcontextprotocol/sdk": "^1.25.2",
     "axios": "^1.6.7",
     "cors": "^2.8.5",
     "dotenv": "^16.5.0",
